@@ -1,0 +1,94 @@
+import sys import sqlite3 from PyQt6.QtWidgets import ( QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QPushButton, QTableWidget, QTableWidgetItem, QCheckBox, QStatusBar ) from PyQt6.QtCore import Qt
+
+DB_NAME = "tasks.db"
+
+class TaskApp(QMainWindow): def init(self): super().init() self.setWindowTitle("Список задач") self.resize(700, 400)
+
+self.setStatusBar(QStatusBar())
+
+    self.conn = sqlite3.connect(DB_NAME)
+    self.cursor = self.conn.cursor()
+    self.create_table()
+
+    central = QWidget()
+    self.setCentralWidget(central)
+    layout = QVBoxLayout()
+    central.setLayout(layout)
+
+    # Input area
+    top_layout = QHBoxLayout()
+    self.task_input = QLineEdit()
+    self.task_input.setPlaceholderText("Введите задачу")
+
+    self.add_btn = QPushButton("Добавить")
+    self.delete_btn = QPushButton("Удалить")
+
+    top_layout.addWidget(self.task_input)
+    top_layout.addWidget(self.add_btn)
+    top_layout.addWidget(self.delete_btn)
+
+    # Table
+    self.table = QTableWidget(0, 2)
+    self.table.setHorizontalHeaderLabels(["Задача", "Выполнено"])
+    self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+
+    layout.addLayout(top_layout)
+    layout.addWidget(self.table)
+
+    # Signals
+    self.add_btn.clicked.connect(self.add_task)
+    self.delete_btn.clicked.connect(self.delete_task)
+    self.table.cellChanged.connect(self.update_status)
+
+    self.load_tasks()
+
+def create_table(self):
+    self.cursor.execute(
+        "CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT, done INTEGER)"
+    )
+    self.conn.commit()
+
+def load_tasks(self):
+    self.table.setRowCount(0)
+    self.cursor.execute("SELECT id, text, done FROM tasks")
+    for row_idx, (task_id, text, done) in enumerate(self.cursor.fetchall()):
+        self.table.insertRow(row_idx)
+        self.table.setItem(row_idx, 0, QTableWidgetItem(text))
+
+        checkbox = QCheckBox()
+        checkbox.setChecked(bool(done))
+        checkbox.stateChanged.connect(lambda state, r=row_idx: self.update_checkbox(r, state))
+        self.table.setCellWidget(row_idx, 1, checkbox)
+
+        self.table.setRowHeight(row_idx, 30)
+
+def add_task(self):
+    text = self.task_input.text().strip()
+    if not text:
+        return
+    self.cursor.execute("INSERT INTO tasks (text, done) VALUES (?, 0)", (text,))
+    self.conn.commit()
+    self.task_input.clear()
+    self.statusBar().showMessage("Задача добавлена")
+    self.load_tasks()
+
+def delete_task(self):
+    row = self.table.currentRow()
+    if row < 0:
+        return
+    text = self.table.item(row, 0).text()
+    self.cursor.execute("DELETE FROM tasks WHERE text = ?", (text,))
+    self.conn.commit()
+    self.statusBar().showMessage("Задача удалена")
+    self.load_tasks()
+
+def update_checkbox(self, row, state):
+    text = self.table.item(row, 0).text()
+    done = 1 if state == Qt.CheckState.Checked else 0
+    self.cursor.execute("UPDATE tasks SET done = ? WHERE text = ?", (done, text))
+    self.conn.commit()
+
+def update_status(self):
+    pass
+
+if name == 'main': app = QApplication(sys.argv) window = TaskApp() window.show() sys.exit(app.exec())
